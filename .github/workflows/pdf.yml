@@ -1,48 +1,65 @@
 name: PDF
 
+# Обычный пуш сборку не запускает: либо кнопка Run workflow, либо раз в сутки, если доклады менялись.
 on:
-  push:
-    branches: [main]
-    paths:
-      - '20[0-9][0-9][0-9][0-9][0-9][0-9]/**'
-      - '!**/*.pdf'
-      - '.github/pdf/**'
-      - '.github/workflows/pdf.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '17 22 * * *' # 03:17 в Алматы
 
 permissions:
   contents: write # коммит готовых PDF в main
 
 concurrency:
   group: pdf
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main # всегда свежая main, даже если запуск ждал в очереди
+          ref: main
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # Отпечаток исходников сравнивается с тем, что записан при прошлой сборке.
+      - name: Check for changes
+        id: check
+        run: |
+          stamp=$(git ls-files -s -- '20*/' .github/pdf .github/workflows/pdf.yml ':!*.pdf' ':!.github/pdf/built' | git hash-object --stdin)
+          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
+          if [ "$stamp" = "$(cat .github/pdf/built 2>/dev/null)" ]; then
+            echo 'Доклады не менялись, собирать нечего'
+          else
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.check.outputs.changed
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
-      - name: Install Chromium
+      - name: Install Chromium and fonts
+        if: steps.check.outputs.changed
         working-directory: .github/pdf
         run: |
           npm ci
           npx playwright install --with-deps --only-shell chromium
+          sudo apt-get install -y --no-install-recommends fonts-roboto
 
       - name: Build PDFs
+        id: build
+        if: steps.check.outputs.changed
         run: node .github/pdf/build.mjs
 
-      # Коммит от GITHUB_TOKEN не запускает workflow повторно, цикла нет.
       # Если один доклад сломан, PDF остальных всё равно публикуются.
       - name: Commit PDFs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.check.outputs.changed }}
+        env:
+          STAMP: ${{ steps.check.outputs.stamp }}
+          BUILT: ${{ steps.build.outcome }}
         run: |
+          if [ "$BUILT" = success ]; then echo "$STAMP" > .github/pdf/built; git add .github/pdf/built; fi
           git add -- '20*/*.pdf'
           if git diff --cached --quiet; then
             echo 'PDF не изменились'

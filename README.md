@@ -13,13 +13,17 @@ Static GitHub Pages site for public presentation decks.
 
 ## PDF
 
-The `PDF` workflow (`.github/workflows/pdf.yml`) runs on every push to `main` that touches a deck.
-It opens each `YYYYMMDD/index.html` in Chromium, prints one page per slide and commits changed PDFs
+The `PDF` workflow (`.github/workflows/pdf.yml`) does not run on push. Start it by hand
+(Actions → PDF → Run workflow), or wait for the nightly run, which exits at once if no deck changed since
+the last build. It opens each `YYYYMMDD/index.html` in Chromium, prints one page per slide and commits changed PDFs
 back to `main`. New `YYYYMMDD` folders are picked up automatically.
 
 - A deck must keep its slides as direct children of `#deck` and mark the current one with the class `on`.
 - The index card is still added by hand. Copy an existing `<div class="talk">` block and change
   the folder name in both links (deck and PDF).
+- `.github/pdf/built` holds the fingerprint of the sources the current PDFs were built from.
+- GitHub turns the nightly run off after 60 days without activity in the repository.
+  The button on the same Actions page turns it back on.
 - To build locally: `cd .github/pdf && npm ci && npx playwright install chromium && npm run build`.
 
 ## Analytics
