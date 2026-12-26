@@ -39,13 +39,12 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install Chromium and fonts
+      - name: Install Chromium
         if: steps.check.outputs.changed
         working-directory: .github/pdf
         run: |
           npm ci
           npx playwright install --with-deps --only-shell chromium
-          sudo apt-get install -y --no-install-recommends fonts-roboto
 
       - name: Build PDFs
         id: build
