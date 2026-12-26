@@ -1,0 +1,58 @@
+name: PDF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '20[0-9][0-9][0-9][0-9][0-9][0-9]/**'
+      - '!**/*.pdf'
+      - '.github/pdf/**'
+      - '.github/workflows/pdf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write # коммит готовых PDF в main
+
+concurrency:
+  group: pdf
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main # всегда свежая main, даже если запуск ждал в очереди
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install Chromium
+        working-directory: .github/pdf
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Build PDFs
+        run: node .github/pdf/build.mjs
+
+      # Коммит от GITHUB_TOKEN не запускает workflow повторно, цикла нет.
+      # Если один доклад сломан, PDF остальных всё равно публикуются.
+      - name: Commit PDFs
+        if: ${{ !cancelled() }}
+        run: |
+          git add -- '20*/*.pdf'
+          if git diff --cached --quiet; then
+            echo 'PDF не изменились'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: rebuild PDFs'
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1

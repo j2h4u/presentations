@@ -1,0 +1,7 @@
+{
+  "name": "presentations-pdf",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": { "playwright": "1.66.1" }
+}

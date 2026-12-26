@@ -9,6 +9,18 @@ Static GitHub Pages site for public presentation decks.
 
 - `index.html` is the public index page.
 - `YYYYMMDD/index.html` contains a standalone presentation deck.
+- `YYYYMMDD/YYYYMMDD.pdf` is the same deck as a PDF. It is generated, do not edit it by hand.
+
+## PDF
+
+The `PDF` workflow (`.github/workflows/pdf.yml`) runs on every push to `main` that touches a deck.
+It opens each `YYYYMMDD/index.html` in Chromium, prints one page per slide and commits changed PDFs
+back to `main`. New `YYYYMMDD` folders are picked up automatically.
+
+- A deck must keep its slides as direct children of `#deck` and mark the current one with the class `on`.
+- The index card is still added by hand. Copy an existing `<div class="talk">` block and change
+  the folder name in both links (deck and PDF).
+- To build locally: `cd .github/pdf && npm ci && npx playwright install chromium && npm run build`.
 
 ## Analytics
 
